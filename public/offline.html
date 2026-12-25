@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ออฟไลน์ — ระบบแจ้งชำระเงิน</title>
+<link rel="stylesheet" href="/css/app.css">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#4f46e5">
+</head>
+<body>
+<main class="wrap" style="padding-block:3rem;max-width:520px">
+  <section class="card center">
+    <div style="font-size:3.5rem;line-height:1">📡</div>
+    <h1 style="font-size:1.25rem;margin:.5rem 0 .25rem">ขณะนี้ออฟไลน์</h1>
+    <p class="muted small" style="margin-bottom:1.25rem">
+      ไม่สามารถเชื่อมต่ออินเทอร์เน็ตได้ หน้าที่ท่านเคยเปิดไว้แล้วยังดูย้อนหลังได้
+      แต่การแจ้งชำระเงินต้องเชื่อมต่ออินเทอร์เน็ต
+    </p>
+    <button class="btn btn-primary btn-block btn-lg" type="button" id="retryBtn">
+      ลองเชื่อมต่อใหม่
+    </button>
+    <p style="margin-top:1rem">
+      <a class="btn btn-ghost btn-sm" href="/">← กลับหน้าแรก</a>
+    </p>
+  </section>
+</main>
+<script src="/js/offline.js"></script>
+</body>
+</html>

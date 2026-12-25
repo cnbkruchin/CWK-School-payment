@@ -74,8 +74,19 @@ router.get('/', v.wrap((req, res) => {
     per_page: perPage,
     pages: Math.max(1, Math.ceil(total / perPage)),
     show_pin: getSettingBool('show_pin_to_admin'),
+    // ค่าที่เคยใช้ ไว้ช่วยเติมในฟอร์ม (ลดการพิมพ์ผิดและทำให้เรียงลำดับได้ตรงกลุ่ม)
+    hints: distinctMemberHints(),
   });
 }));
+
+/** รวบรวมตำแหน่งและประเภทที่มีอยู่จริงในระบบ */
+function distinctMemberHints() {
+  const pick = (col) => db
+    .prepare(`SELECT DISTINCT ${col} AS v FROM members WHERE ${col} IS NOT NULL AND ${col} <> '' ORDER BY ${col}`)
+    .all()
+    .map((r) => r.v);
+  return { positions: pick('position'), types: pick('member_type') };
+}
 
 /* ----------------------------- ข้อมูลสมาชิกรายคน ----------------------------- */
 router.get('/:id(\\d+)', v.wrap((req, res) => {
@@ -110,13 +121,17 @@ router.post('/', requireWrite, v.wrap((req, res) => {
   const info = db
     .prepare(
       `INSERT INTO members (member_code, prefix, first_name, last_name, nickname, group_id,
-                            phone, email, guardian, note, pin_hash, pin_plain, sort_order, is_active)
-       VALUES (@code, @prefix, @first, @last, @nick, @gid, @phone, @email, @guardian, @note, @hash, @pin, @sort, 1)`
+                            phone, email, guardian, note, position, member_type,
+                            pin_hash, pin_plain, sort_order, is_active)
+       VALUES (@code, @prefix, @first, @last, @nick, @gid, @phone, @email, @guardian, @note,
+               @position, @mtype, @hash, @pin, @sort, 1)`
     )
     .run({
       code, prefix: v.str(req.body.prefix, 40) || null, first, last,
       nick: v.str(req.body.nickname, 60) || null, gid: groupId,
       phone: normalizePhone(v.str(req.body.phone, 40)) || null, email: email || null,
+      position: v.str(req.body.position, 120) || null,
+      mtype: v.str(req.body.member_type, 80) || null,
       guardian: v.str(req.body.guardian, 160) || null, note: v.str(req.body.note, 500) || null,
       hash: bcrypt.hashSync(pin, PIN_ROUNDS), pin, sort: v.num(req.body.sort_order, 0),
     });
@@ -145,7 +160,8 @@ router.put('/:id(\\d+)', requireWrite, v.wrap((req, res) => {
   db.prepare(
     `UPDATE members SET member_code=@code, prefix=@prefix, first_name=@first, last_name=@last,
             nickname=@nick, group_id=@gid, phone=@phone, email=@email, guardian=@guardian,
-            note=@note, sort_order=@sort, is_active=@active, updated_at=datetime('now')
+            note=@note, position=@position, member_type=@mtype,
+            sort_order=@sort, is_active=@active, updated_at=datetime('now')
       WHERE id=@id`
   ).run({
     id, code,
@@ -155,6 +171,8 @@ router.put('/:id(\\d+)', requireWrite, v.wrap((req, res) => {
     nick: req.body.nickname !== undefined ? v.str(req.body.nickname, 60) || null : m.nickname,
     gid: groupId,
     phone: req.body.phone !== undefined ? normalizePhone(v.str(req.body.phone, 40)) || null : m.phone,
+    position: req.body.position !== undefined ? v.str(req.body.position, 120) || null : m.position,
+    mtype: req.body.member_type !== undefined ? v.str(req.body.member_type, 80) || null : m.member_type,
     email: req.body.email !== undefined ? email || null : m.email,
     guardian: req.body.guardian !== undefined ? v.str(req.body.guardian, 160) || null : m.guardian,
     note: req.body.note !== undefined ? v.str(req.body.note, 500) || null : m.note,
@@ -340,9 +358,13 @@ router.post('/import', requireWrite, (req, res, next) => {
               `UPDATE members SET prefix = COALESCE(NULLIF(?,''), prefix), first_name = ?, last_name = ?,
                       group_id = COALESCE(?, group_id), phone = COALESCE(NULLIF(?,''), phone),
                       email = COALESCE(NULLIF(?,''), email), guardian = COALESCE(NULLIF(?,''), guardian),
-                      note = COALESCE(NULLIF(?,''), note), updated_at = datetime('now')
+                      note = COALESCE(NULLIF(?,''), note),
+                      position = COALESCE(NULLIF(?,''), position),
+                      member_type = COALESCE(NULLIF(?,''), member_type),
+                      updated_at = datetime('now')
                 WHERE id = ?`
-            ).run(r.prefix, r.first_name, r.last_name, groupId, normalizePhone(r.phone), r.email, r.guardian, r.note, existing.id);
+            ).run(r.prefix, r.first_name, r.last_name, groupId, normalizePhone(r.phone), r.email, r.guardian, r.note,
+                  r.position, r.member_type, existing.id);
           }
           result.updated++;
           result.preview.push({ line: r.line, action: 'อัปเดต', member_code: existing.member_code, name: `${r.first_name} ${r.last_name}`, group: r.group_name });
@@ -354,10 +376,11 @@ router.post('/import', requireWrite, (req, res, next) => {
         if (!dryRun) {
           db.prepare(
             `INSERT INTO members (member_code, prefix, first_name, last_name, group_id, phone, email,
-                                  guardian, note, pin_hash, pin_plain)
-             VALUES (?,?,?,?,?,?,?,?,?,?,?)`
+                                  guardian, note, position, member_type, pin_hash, pin_plain)
+             VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`
           ).run(code, r.prefix || null, r.first_name, r.last_name, groupId, normalizePhone(r.phone) || null,
-                r.email || null, r.guardian || null, r.note || null, bcrypt.hashSync(pin, PIN_ROUNDS), pin);
+                r.email || null, r.guardian || null, r.note || null,
+                r.position || null, r.member_type || null, bcrypt.hashSync(pin, PIN_ROUNDS), pin);
           result.credentials.push({ member_code: code, full_name: `${r.prefix || ''}${r.first_name} ${r.last_name}`.trim(), pin, group: r.group_name || '' });
         }
         result.created++;

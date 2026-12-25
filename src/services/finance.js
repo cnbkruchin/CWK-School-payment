@@ -71,12 +71,59 @@ function decorate(row) {
 }
 
 /** รายชื่อสมาชิกที่ต้องชำระในรายการจัดเก็บหนึ่ง ๆ พร้อมสถานะ */
-function getBoard(collectionId, { search = '', groupId = null, status = null } = {}) {
+/** วิธีเรียงลำดับรายชื่อที่เลือกได้ */
+const SORT_OPTIONS = [
+  { key: 'group',    label: 'กลุ่ม/ชั้นเรียน แล้วตามรหัส' },
+  { key: 'code',     label: 'รหัสสมาชิก' },
+  { key: 'name',     label: 'ชื่อ-สกุล' },
+  { key: 'position', label: 'ตำแหน่ง' },
+  { key: 'type',     label: 'ประเภท' },
+  { key: 'status',   label: 'สถานะการชำระ' },
+  { key: 'amount',   label: 'ยอดค้างชำระ (มากไปน้อย)' },
+];
+
+const STATUS_RANK = { unpaid: 0, rejected: 1, partial: 2, pending: 3, paid: 4, waived: 5 };
+
+/**
+ * สร้างฟังก์ชันเปรียบเทียบสำหรับเรียงรายชื่อ
+ * ค่าที่ว่างจะถูกจัดไว้ท้ายสุดเสมอ และถ้าเท่ากันจะเรียงต่อด้วยรหัสสมาชิก
+ */
+function sorterFor(key) {
+  const LAST = '\uffff';
+  const text = (v) => (v ? String(v) : LAST);
+
+  return (x, y) => {
+    let a, b;
+    if (key === 'code') { a = text(x.member_code); b = text(y.member_code); }
+    else if (key === 'name') {
+      a = `${text(x.first_name)} ${text(x.last_name)}`;
+      b = `${text(y.first_name)} ${text(y.last_name)}`;
+    } else if (key === 'position') { a = text(x.position); b = text(y.position); }
+    else if (key === 'type') { a = text(x.member_type); b = text(y.member_type); }
+    else if (key === 'status') {
+      const rx = STATUS_RANK[x.status] ?? 9;
+      const ry = STATUS_RANK[y.status] ?? 9;
+      if (rx !== ry) return rx - ry;
+      a = text(x.member_code); b = text(y.member_code);
+    } else if (key === 'amount') {
+      const dx = Number(x.outstanding) || 0;
+      const dy = Number(y.outstanding) || 0;
+      if (dx !== dy) return dy - dx;
+      a = text(x.member_code); b = text(y.member_code);
+    } else { a = text(x.group_name); b = text(y.group_name); }
+
+    if (a !== b) return a.localeCompare(b, 'th');
+    return String(x.member_code).localeCompare(String(y.member_code), 'th');
+  };
+}
+
+function getBoard(collectionId, { search = '', groupId = null, status = null, sort = null } = {}) {
   const rows = db
     .prepare(
       `SELECT a.id AS assignment_id, a.amount_due, a.discount, a.waived, a.note,
               m.id AS member_id, m.member_code, m.prefix, m.first_name, m.last_name,
               m.group_id, g.name AS group_name, m.is_active,
+              m.position, m.member_type,
               ${PAY_AGG}
          FROM assignments a
          JOIN members m ON m.id = a.member_id
@@ -99,6 +146,7 @@ function getBoard(collectionId, { search = '', groupId = null, status = null } =
         String(r.group_name || '').toLowerCase().includes(q)
     );
   }
+  if (sort) out = out.slice().sort(sorterFor(sort));
   return out;
 }
 
@@ -231,6 +279,8 @@ function dashboardStats() {
 module.exports = {
   STATUS_LABEL,
   PAY_AGG,
+  SORT_OPTIONS,
+  sorterFor,
   decideStatus,
   decorate,
   getBoard,

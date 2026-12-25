@@ -1,0 +1,25 @@
+{
+  "name": "ระบบแจ้งชำระเงิน โรงเรียนจุนวิทยาคม",
+  "short_name": "แจ้งชำระเงิน",
+  "description": "แจ้งชำระเงินตามวัตถุประสงค์การจัดเก็บ ตรวจสอบสลิป และดูประวัติการชำระของตนเอง",
+  "lang": "th",
+  "dir": "ltr",
+  "start_url": "/?src=pwa",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#ffffff",
+  "theme_color": "#4f46e5",
+  "categories": ["education", "finance", "productivity"],
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "ตรวจสอบสลิป", "short_name": "ตรวจสลิป", "url": "/check.html",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "ประวัติการชำระของฉัน", "short_name": "ประวัติ", "url": "/my.html",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] }
+  ]
+}

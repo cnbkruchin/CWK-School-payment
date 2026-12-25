@@ -19,11 +19,22 @@ async function loadConfig() {
   } catch { /* ใช้ค่าเริ่มต้น */ }
 }
 
+let SORT_KEY = '';
+
+/** เปลี่ยนการเรียงลำดับ — ให้เซิร์ฟเวอร์เรียงมาใหม่เพื่อให้ตรงกับเอกสารที่พิมพ์ */
+async function changeSort(key) {
+  SORT_KEY = key;
+  const sel = $('#sortSel');
+  if (sel) sel.disabled = true;
+  await load(false);
+}
+
 async function load(showSpinner = true) {
   const box = $('#content');
   if (showSpinner) box.innerHTML = '<div class="loading"><span class="spinner"></span> กำลังโหลดข้อมูล...</div>';
   try {
-    DATA = await api(`/api/public/collections/${encodeURIComponent(COLLECTION_ID)}`);
+    const q = SORT_KEY ? `?sort=${encodeURIComponent(SORT_KEY)}` : '';
+    DATA = await api(`/api/public/collections/${encodeURIComponent(COLLECTION_ID)}${q}`);
     document.title = `${DATA.collection.name} — ${CONFIG.school_name || 'โรงเรียนจุนวิทยาคม'}`;
     render();
   } catch (e) {
@@ -113,6 +124,12 @@ function render() {
         ...DATA.groups.map((g) => el('option', { value: String(g.id), text: g.name, selected: String(g.id) === filters.group })),
       ]),
     ]) : null,
+    el('div', { class: 'field' }, [
+      el('label', { for: 'sortSel', text: 'เรียงตาม' }),
+      el('select', { id: 'sortSel', onchange: (e) => changeSort(e.target.value) },
+        (DATA.sort_options || []).map((o) =>
+          el('option', { value: o.key, text: o.label, selected: o.key === DATA.sort }))),
+    ]),
     el('div', { class: 'field' }, [
       el('label', { for: 'statusSel', text: 'สถานะ' }),
       el('select', { id: 'statusSel', onchange: (e) => { filters.status = e.target.value; renderRows(); } }, [

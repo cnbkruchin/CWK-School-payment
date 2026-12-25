@@ -1,6 +1,9 @@
 /* จัดการสมาชิกและกลุ่ม: เพิ่มทีละคน นำเข้าไฟล์ CSV/Excel และรีเซ็ตรหัส */
 'use strict';
 
+/* ค่าตำแหน่ง/ประเภทที่เคยใช้ ไว้ช่วยเติมในฟอร์มสมาชิก */
+let MEMBER_HINTS = { positions: [], types: [] };
+
 let memFilters = { q: '', group: '', active: '', page: 1 };
 
 route('members', {
@@ -35,6 +38,7 @@ async function loadMembers() {
   p.set('per_page', '50');
 
   const [data, groupsRes] = await Promise.all([api(`/api/admin/members?${p}`), api('/api/admin/groups')]);
+  if (data.hints) MEMBER_HINTS = data.hints;
   renderMemFilters(groupsRes.groups, data.total);
 
   list.innerHTML = '';
@@ -219,6 +223,20 @@ async function openMemberForm(m) {
       el('label', { for: 'mGuardian', text: 'ชื่อผู้ปกครอง' }),
       el('input', { type: 'text', id: 'mGuardian', maxlength: '160', value: m ? (m.guardian || '') : '' }),
     ]),
+    el('div', { class: 'grid grid-2', style: 'gap:.7rem' }, [
+      el('div', { class: 'field', style: 'margin:0' }, [
+        el('label', { for: 'mPosition', text: 'ตำแหน่ง' }),
+        el('input', { type: 'text', id: 'mPosition', maxlength: '120', list: 'posList',
+          placeholder: 'เช่น ข้าราชการครู', value: m ? (m.position || '') : '' }),
+        el('datalist', { id: 'posList' }, (MEMBER_HINTS.positions || []).map((x) => el('option', { value: x }))),
+      ]),
+      el('div', { class: 'field', style: 'margin:0' }, [
+        el('label', { for: 'mType', text: 'ประเภท' }),
+        el('input', { type: 'text', id: 'mType', maxlength: '80', list: 'typeList',
+          placeholder: 'เช่น ครู / นักเรียน', value: m ? (m.member_type || '') : '' }),
+        el('datalist', { id: 'typeList' }, (MEMBER_HINTS.types || []).map((x) => el('option', { value: x }))),
+      ]),
+    ]),
     el('div', { class: 'field' }, [
       el('label', { for: 'mNote', text: 'หมายเหตุ' }),
       el('input', { type: 'text', id: 'mNote', maxlength: '500', value: m ? (m.note || '') : '' }),
@@ -243,6 +261,7 @@ async function openMemberForm(m) {
       first_name: $('#mFirst', form).value, last_name: $('#mLast', form).value,
       group_id: $('#mGroup', form).value || null, phone: $('#mPhone', form).value,
       email: $('#mEmail', form).value, guardian: $('#mGuardian', form).value, note: $('#mNote', form).value,
+      position: $('#mPosition', form).value, member_type: $('#mType', form).value,
     };
     if (isEdit) payload.is_active = $('#mActive', form).checked;
     try {

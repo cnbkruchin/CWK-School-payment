@@ -60,6 +60,8 @@ CREATE TABLE IF NOT EXISTS members (
   email        TEXT,
   guardian     TEXT,                               -- ผู้ปกครอง
   note         TEXT,
+  position     TEXT,                               -- ตำแหน่ง เช่น ข้าราชการครู
+  member_type  TEXT,                               -- ประเภท เช่น ครู / นักเรียน / บุคลากร
   pin_hash     TEXT    NOT NULL,                   -- รหัสยืนยันตัวตน (PIN) แบบเข้ารหัส
   pin_plain    TEXT,                               -- เก็บไว้ให้แอดมินแจ้งสมาชิก (ล้างได้ในตั้งค่า)
   pin_reset_at TEXT,

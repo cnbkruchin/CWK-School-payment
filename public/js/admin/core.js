@@ -192,6 +192,7 @@ const NAV = [
     { path: 'groups', icon: '🏷️', label: 'กลุ่ม/ชั้นเรียน' },
   ]},
   { group: 'รายงาน', items: [
+    { path: 'documents', icon: '🖨️', label: 'เอกสารตรวจสอบ (A4)' },
     { path: 'reports', icon: '📈', label: 'รายงานและส่งออก' },
     { path: 'audit', icon: '📜', label: 'บันทึกกิจกรรม' },
   ]},

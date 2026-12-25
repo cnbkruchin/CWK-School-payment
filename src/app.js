@@ -103,6 +103,7 @@ function createApp() {
   app.use('/api/admin/groups', require('./routes/admin.groups'));
   app.use('/api/admin/collections', require('./routes/admin.collections'));
   app.use('/api/admin/payments', require('./routes/admin.payments'));
+  app.use('/api/admin/documents', require('./routes/admin.documents'));
   app.use('/api/admin/reports', require('./routes/admin.reports'));
   app.use('/api/admin/settings', require('./routes/admin.settings'));
   app.use('/api/admin/users', require('./routes/admin.users'));

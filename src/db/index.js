@@ -20,7 +20,24 @@ db.pragma('busy_timeout = 5000');
 function migrate() {
   const sql = fs.readFileSync(path.join(__dirname, 'schema.sql'), 'utf8');
   db.exec(sql);
+  addMissingColumns();
   seedDefaults();
+}
+
+/**
+ * เพิ่มคอลัมน์ที่ระบบรุ่นใหม่ต้องใช้ ให้กับฐานข้อมูลที่ติดตั้งไปแล้ว
+ * CREATE TABLE IF NOT EXISTS ไม่แก้ตารางเดิม จึงต้องเพิ่มเองที่นี่
+ */
+function addMissingColumns() {
+  const WANTED = [
+    { table: 'members', column: 'position', type: 'TEXT' },
+    { table: 'members', column: 'member_type', type: 'TEXT' },
+  ];
+  for (const w of WANTED) {
+    const cols = db.prepare(`PRAGMA table_info(${w.table})`).all().map((c) => c.name);
+    if (cols.includes(w.column)) continue;
+    db.exec(`ALTER TABLE ${w.table} ADD COLUMN ${w.column} ${w.type}`);
+  }
 }
 
 const DEFAULT_SETTINGS = {
@@ -38,6 +55,7 @@ const DEFAULT_SETTINGS = {
   detect_duplicate_slip: '1',        // ตรวจจับสลิปซ้ำ
   max_upload_mb: '10',
   receipt_prefix: 'RC',
+  default_sort: 'group',             // การเรียงลำดับรายชื่อเริ่มต้น
   receipt_running: '0',
   auto_approve: '0',                 // อนุมัติอัตโนมัติเมื่อมีการแจ้ง (ไม่แนะนำ)
   notify_email_on_submit: '0',

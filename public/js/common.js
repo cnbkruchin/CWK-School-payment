@@ -100,10 +100,19 @@ async function api(path, opts = {}) {
   }
   if (CSRF_TOKEN) headers['x-csrf-token'] = CSRF_TOKEN;
 
-  const res = await fetch(path, {
-    method: opts.method || (body ? 'POST' : 'GET'),
-    headers, body, credentials: 'same-origin',
-  });
+  const startedAt = Date.now();
+  let res;
+  try {
+    res = await fetch(path, {
+      method: opts.method || (body ? 'POST' : 'GET'),
+      headers, body, credentials: 'same-origin',
+    });
+  } catch (e) {
+    // fetch โยน error เฉพาะตอนติดต่อเครือข่ายไม่ได้จริง ๆ
+    connFail(true);
+    throw new ApiError('เชื่อมต่อระบบไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่', 0, null);
+  }
+  connOk(Date.now() - startedAt, res.headers.get('X-From-Cache') === '1');
 
   const ct = res.headers.get('content-type') || '';
   if (!ct.includes('application/json')) {
@@ -286,3 +295,137 @@ async function copyText(text) {
 function qs(name, def = null) {
   return new URLSearchParams(location.search).get(name) ?? def;
 }
+
+/* ============================ แอป (PWA) และสถานะออนไลน์ ============================ */
+
+/**
+ * ติดตั้ง Service Worker เพื่อให้เปิดแอปได้เร็วและดูข้อมูลย้อนหลังได้เมื่อออฟไลน์
+ * ต้องเปิดผ่าน HTTPS หรือ localhost เท่านั้น เบราว์เซอร์จึงจะอนุญาต
+ */
+function initPWA() {
+  if (!('serviceWorker' in navigator)) return;
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch((e) => {
+      console.warn('ลงทะเบียน Service Worker ไม่สำเร็จ:', e && e.message);
+    });
+  });
+}
+
+/** ปุ่ม "ติดตั้งแอป" — แสดงเมื่อเบราว์เซอร์พร้อมให้ติดตั้งเท่านั้น */
+let INSTALL_EVENT = null;
+
+function initInstallPrompt() {
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    INSTALL_EVENT = e;
+    const btn = $('#installBtn');
+    if (btn) btn.classList.remove('hidden');
+  });
+
+  window.addEventListener('appinstalled', () => {
+    INSTALL_EVENT = null;
+    const btn = $('#installBtn');
+    if (btn) btn.classList.add('hidden');
+    toast('ติดตั้งแอปเรียบร้อยแล้ว', 'success');
+  });
+}
+
+async function installApp() {
+  if (!INSTALL_EVENT) {
+    toast('เบราว์เซอร์นี้ยังไม่พร้อมติดตั้ง — บน iPhone ให้กดปุ่มแชร์ แล้วเลือก "เพิ่มไปยังหน้าจอโฮม"', 'warn', 7000);
+    return;
+  }
+  INSTALL_EVENT.prompt();
+  try { await INSTALL_EVENT.userChoice; } catch (e) { /* ผู้ใช้ปิดหน้าต่างไป */ }
+  INSTALL_EVENT = null;
+  const btn = $('#installBtn');
+  if (btn) btn.classList.add('hidden');
+}
+
+/* ---------------------- สถานะการเชื่อมต่อ ออนไลน์/ออฟไลน์ ---------------------- */
+
+const CONN = { state: 'online', lastOkAt: Date.now(), _els: [] };
+
+function connLabel(state) {
+  if (state === 'offline') return 'ออฟไลน์';
+  if (state === 'slow') return 'สัญญาณอ่อน';
+  return 'ออนไลน์';
+}
+
+/** สร้างป้ายสถานะ (ใส่ไว้ตรงไหนของหน้าก็ได้) */
+function connBadge() {
+  const dot = el('span', { class: 'conn-dot' });
+  const text = el('span', { class: 'conn-text' });
+  const wrap = el('span', { class: 'conn', title: 'สถานะการเชื่อมต่อกับระบบ' }, [dot, text]);
+  CONN._els.push(wrap);
+  paintConn(wrap);
+  return wrap;
+}
+
+function paintConn(node) {
+  node.className = 'conn is-' + CONN.state;
+  const t = node.querySelector('.conn-text');
+  if (t) t.textContent = connLabel(CONN.state);
+}
+
+function setConn(state) {
+  if (CONN.state === state) return;
+  CONN.state = state;
+  CONN._els.forEach(paintConn);
+
+  const bar = $('#offlineBar');
+  if (bar) bar.classList.toggle('hidden', state !== 'offline');
+
+  if (state === 'offline') {
+    toast('ขาดการเชื่อมต่อ — ข้อมูลที่แสดงอาจไม่เป็นปัจจุบัน', 'warn', 6000);
+  } else if (state === 'online' && Date.now() - CONN.lastOkAt > 3000) {
+    toast('กลับมาออนไลน์แล้ว', 'success', 2500);
+  }
+}
+
+function connOk(ms, fromCache) {
+  if (fromCache) { setConn('offline'); return; }   // ได้ข้อมูลจากแคช แปลว่าเน็ตไม่ถึงเซิร์ฟเวอร์
+  CONN.lastOkAt = Date.now();
+  setConn(ms > 6000 ? 'slow' : 'online');
+}
+
+function connFail(isNetwork) {
+  if (isNetwork) setConn('offline');
+}
+
+/** ผูกกับเหตุการณ์ของเบราว์เซอร์ และใส่แถบเตือนท้ายจอ */
+function initConn() {
+  if (!$('#offlineBar')) {
+    const bar = el('div', { class: 'offline-bar hidden', id: 'offlineBar' }, [
+      '⚠️ ขาดการเชื่อมต่ออินเทอร์เน็ต — กำลังแสดงข้อมูลที่บันทึกไว้ล่าสุด',
+    ]);
+    document.body.appendChild(bar);
+  }
+  try {
+    window.addEventListener('online', () => setConn('online'));
+    window.addEventListener('offline', () => setConn('offline'));
+    if (navigator.onLine === false) setConn('offline');
+  } catch (e) { /* เบราว์เซอร์เก่าไม่รองรับก็ไม่เป็นไร */ }
+}
+
+/** ผูกป้ายสถานะที่วางไว้ใน HTML เข้ากับตัวติดตามการเชื่อมต่อ */
+function bindStaticConnBadge() {
+  const node = $('#connBadge');
+  if (node && CONN._els.indexOf(node) < 0) {
+    CONN._els.push(node);
+    paintConn(node);
+  }
+  // ผูกปุ่มติดตั้งด้วย addEventListener เพราะ CSP ของระบบปิด inline handler ไว้
+  const btn = $('#installBtn');
+  if (btn && !btn.dataset.bound) {
+    btn.dataset.bound = '1';
+    btn.addEventListener('click', installApp);
+  }
+}
+
+initPWA();
+initInstallPrompt();
+document.addEventListener('DOMContentLoaded', () => {
+  initConn();
+  bindStaticConnBadge();
+});

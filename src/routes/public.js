@@ -92,10 +92,13 @@ module.exports = function publicRoutes({ lookupLimiter, submitLimiter }) {
       )
       .all();
 
+    // เรียงลำดับตามที่ผู้ใช้เลือก (ค่าตั้งต้นมาจากการตั้งค่าของโรงเรียน)
+    const sortKey = v.str(req.query.sort, 20) || getSetting('default_sort') || 'group';
     const board = finance.getBoard(id, {
       search: v.str(req.query.q, 100),
       groupId: v.id(req.query.group),
       status: v.str(req.query.status, 20) || null,
+      sort: sortKey,
     });
 
     const showList = getSettingBool('allow_public_member_list');
@@ -113,6 +116,8 @@ module.exports = function publicRoutes({ lookupLimiter, submitLimiter }) {
       items,
       banks: banks.map((b) => ({ ...b, has_promptpay: !!b.promptpay_id })),
       groups,
+      sort: sortKey,
+      sort_options: finance.SORT_OPTIONS,
       summary: finance.summarize(finance.getBoard(id)),
       members: showList
         ? board.map((r) => ({
@@ -121,6 +126,8 @@ module.exports = function publicRoutes({ lookupLimiter, submitLimiter }) {
             member_code: r.member_code,
             name: publicName(r),
             group_name: r.group_name,
+            position: r.position || '',
+            member_type: r.member_type || '',
             amount_due: r.net_due,
             paid_amount: r.paid_amount,
             outstanding: r.outstanding,

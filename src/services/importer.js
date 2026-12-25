@@ -13,6 +13,8 @@ const COLUMN_MAP = {
   phone: ['เบอร์โทร', 'โทรศัพท์', 'เบอร์โทรศัพท์', 'เบอร์', 'phone', 'tel', 'mobile'],
   email: ['อีเมล', 'email', 'e-mail', 'mail'],
   guardian: ['ผู้ปกครอง', 'ชื่อผู้ปกครอง', 'guardian', 'parent'],
+  position: ['ตำแหน่ง', 'ตําแหน่ง', 'ตำแหน่งงาน', 'position', 'jobtitle', 'role'],
+  member_type: ['ประเภท', 'ประเภทสมาชิก', 'ประเภทบุคลากร', 'type', 'membertype', 'category'],
   note: ['หมายเหตุ', 'note', 'remark', 'comment'],
   amount: ['จำนวนเงิน', 'ยอด', 'ยอดชำระ', 'ยอดที่ต้องชำระ', 'amount', 'due', 'total'],
 };
@@ -159,6 +161,8 @@ async function parseMembers(buffer, filename) {
       phone: get(row, 'phone').replace(/[^\d+\-() ]/g, ''),
       email: get(row, 'email'),
       guardian: get(row, 'guardian'),
+      position: get(row, 'position'),
+      member_type: get(row, 'member_type'),
       note: get(row, 'note'),
       amount: amountRaw ? Number(amountRaw) : null,
     });
