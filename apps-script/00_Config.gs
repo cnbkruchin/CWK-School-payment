@@ -154,7 +154,11 @@ var SCHEMA = {
       { key: 'is_active',    header: 'ใช้งาน',          type: 'bool',   width: 80 },
       { key: 'sort_order',   header: 'ลำดับ',           type: 'number', width: 70 },
       { key: 'created_at',   header: 'สร้างเมื่อ',      type: 'datetime', width: 150 },
-      { key: 'updated_at',   header: 'แก้ไขเมื่อ',      type: 'datetime', width: 150 }
+      { key: 'updated_at',   header: 'แก้ไขเมื่อ',      type: 'datetime', width: 150 },
+      // คอลัมน์ที่เพิ่มภายหลังต้องต่อท้ายเสมอ ระบบอ่านชีตตามลำดับคอลัมน์
+      // ถ้าแทรกไว้กลางตาราง ข้อมูลเดิมที่ติดตั้งไปแล้วจะเลื่อนผิดตำแหน่งทั้งหมด
+      { key: 'position',     header: 'ตำแหน่ง',         type: 'string', width: 160 },
+      { key: 'member_type',  header: 'ประเภท',          type: 'string', width: 140 }
     ]
   },
 
@@ -309,7 +313,8 @@ var DEFAULT_SETTINGS = {
   receipt_prefix: 'RC',
   receipt_running: '0',
   auto_approve: '0',
-  theme_color: 'indigo'
+  theme_color: 'indigo',
+  default_sort: 'group'
 };
 
 /** สถานะการชำระเงินและข้อความภาษาไทย */

@@ -142,6 +142,8 @@ function call(fnName, payload, opts) {
   var body = payload || {};
   if (opts.auth !== false) body.token = getToken();
 
+  var startedAt = Date.now();
+
   return new Promise(function (resolve, reject) {
     if (typeof google === 'undefined' || !google.script || !google.script.run) {
       reject(new ApiError('ไม่สามารถเชื่อมต่อกับระบบได้ กรุณาเปิดหน้านี้ผ่านลิงก์ของเว็บแอป'));
@@ -149,12 +151,15 @@ function call(fnName, payload, opts) {
     }
     google.script.run
       .withSuccessHandler(function (res) {
+        // ติดต่อเซิร์ฟเวอร์ได้จริง จึงถือว่าออนไลน์ (ช้ากว่าปกติก็แจ้งให้ทราบ)
+        connOk(Date.now() - startedAt);
         if (!res) { reject(new ApiError('ไม่ได้รับข้อมูลตอบกลับจากระบบ')); return; }
         if (res.ok) { resolve(res.data); return; }
         if (res.code === 'UNAUTHENTICATED') setToken('');
         reject(new ApiError(res.error || 'เกิดข้อผิดพลาด', res.code));
       })
       .withFailureHandler(function (err) {
+        connFail(true);
         var msg = (err && err.message) ? String(err.message) : 'เชื่อมต่อระบบไม่สำเร็จ';
         if (/Authorization is required|ต้องได้รับอนุญาต/i.test(msg)) {
           msg = 'ระบบยังไม่ได้รับอนุญาตให้เข้าถึงข้อมูล กรุณาแจ้งผู้ติดตั้งระบบ';
@@ -399,4 +404,82 @@ function hideLoader() {
 }
 
 initTheme();
+/* ===================== สถานะการเชื่อมต่อ ออนไลน์/ออฟไลน์ ===================== */
+
+/**
+ * ติดตามสถานะการเชื่อมต่อแล้วแสดงผลให้ผู้ใช้เห็น
+ *
+ * navigator.onLine บอกได้แค่ว่าเครื่องต่อเน็ตอยู่หรือไม่ ไม่ได้บอกว่าติดต่อ
+ * เซิร์ฟเวอร์ได้จริง จึงใช้ผลของการเรียก API จริงเป็นตัวตัดสินร่วมด้วย
+ */
+var CONN = {
+  state: 'online',      // online | slow | offline
+  lastOkAt: Date.now(),
+  _els: []
+};
+
+function connLabel(state) {
+  if (state === 'offline') return 'ออฟไลน์';
+  if (state === 'slow') return 'สัญญาณอ่อน';
+  return 'ออนไลน์';
+}
+
+/** สร้างป้ายสถานะ (ใส่ไว้ตรงไหนของหน้าก็ได้) */
+function connBadge() {
+  var dot = el('span', { class: 'conn-dot' });
+  var text = el('span', { class: 'conn-text' });
+  var wrap = el('span', { class: 'conn', title: 'สถานะการเชื่อมต่อกับระบบ' }, [dot, text]);
+  CONN._els.push(wrap);
+  paintConn(wrap);
+  return wrap;
+}
+
+function paintConn(node) {
+  var s = CONN.state;
+  node.className = 'conn is-' + s;
+  var t = node.querySelector('.conn-text');
+  if (t) t.textContent = connLabel(s);
+}
+
+/** เปลี่ยนสถานะและอัปเดตทุกป้ายในหน้า */
+function setConn(state) {
+  if (CONN.state === state) return;
+  CONN.state = state;
+  for (var i = 0; i < CONN._els.length; i++) paintConn(CONN._els[i]);
+
+  var bar = $('#offlineBar');
+  if (bar) bar.classList.toggle('hidden', state !== 'offline');
+
+  if (state === 'offline') {
+    toast('ขาดการเชื่อมต่อ — ข้อมูลที่แสดงอาจไม่เป็นปัจจุบัน', 'warn', 6000);
+  } else if (state === 'online' && Date.now() - CONN.lastOkAt > 3000) {
+    toast('กลับมาออนไลน์แล้ว', 'success', 2500);
+  }
+}
+
+/** เรียกเมื่อ API ตอบสำเร็จ */
+function connOk(ms) {
+  CONN.lastOkAt = Date.now();
+  setConn(ms > 6000 ? 'slow' : 'online');
+}
+
+/** เรียกเมื่อ API ล้มเหลว — แยกว่าเป็นปัญหาเครือข่ายหรือเป็นข้อผิดพลาดของระบบ */
+function connFail(isNetwork) {
+  if (isNetwork) setConn('offline');
+}
+
+/** ผูกกับเหตุการณ์ของเบราว์เซอร์ และใส่แถบเตือนท้ายจอ */
+function initConn() {
+  if (!$('#offlineBar')) {
+    var bar = el('div', { class: 'offline-bar hidden', id: 'offlineBar' }, [
+      '⚠️ ขาดการเชื่อมต่ออินเทอร์เน็ต — กรุณาตรวจสอบสัญญาณแล้วลองใหม่อีกครั้ง'
+    ]);
+    document.body.appendChild(bar);
+  }
+  try {
+    window.addEventListener('online', function () { setConn('online'); });
+    window.addEventListener('offline', function () { setConn('offline'); });
+    if (navigator.onLine === false) setConn('offline');
+  } catch (e) { /* เบราว์เซอร์เก่าไม่รองรับก็ไม่เป็นไร */ }
+}
 </script>

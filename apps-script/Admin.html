@@ -233,6 +233,7 @@ var NAV = [
     { path: 'groups', icon: '🏷️', label: 'กลุ่ม/ชั้นเรียน' }
   ]},
   { group: 'รายงาน', items: [
+    { path: 'documents', icon: '🖨️', label: 'เอกสารตรวจสอบ (A4)' },
     { path: 'reports', icon: '📈', label: 'รายงานและส่งออก' },
     { path: 'audit', icon: '📜', label: 'บันทึกกิจกรรม' }
   ]},
@@ -269,6 +270,7 @@ function renderShell() {
           el('div', { class: 'tiny muted', text: ROLE_LABEL[ADMIN.user.role] || ADMIN.user.role })
         ])
       ]),
+      el('div', { class: 'row', style: 'justify-content:center;margin-bottom:.45rem' }, [connBadge()]),
       el('div', { class: 'row', style: 'gap:.35rem' }, [
         el('button', { class: 'btn btn-sm grow', type: 'button', text: '🌗 ธีม', onclick: toggleTheme }),
         el('button', { class: 'btn btn-sm grow', type: 'button', text: '🔗 หน้าผู้ใช้', onclick: openPublicSite })
@@ -280,7 +282,8 @@ function renderShell() {
   var main = el('div', { class: 'admin-main' }, [
     el('div', { class: 'topbar' }, [
       el('button', { class: 'hamburger', type: 'button', 'aria-label': 'เปิดเมนู', text: '☰', onclick: toggleSidebar }),
-      el('div', { class: 'bold', style: 'flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap', id: 'topTitle', text: 'ระบบผู้ดูแล' })
+      el('div', { class: 'bold', style: 'flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap', id: 'topTitle', text: 'ระบบผู้ดูแล' }),
+      connBadge()
     ]),
     el('div', { class: 'admin-content', id: 'view' })
   ]);
@@ -404,6 +407,7 @@ function reload() { navigate(ADMIN.current, ADMIN.params); }
   if (init.page === 'reset') { renderResetPassword(init.token || ''); return; }
 
   var tok = getToken();
+  initConn();
   if (!tok) { renderLogin(); return; }
 
   call('me', {})

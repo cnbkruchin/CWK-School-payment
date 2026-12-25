@@ -20,6 +20,8 @@ function memberView_(m, groupsIndex, showPin, assignCount) {
     email: m.email,
     guardian: m.guardian,
     note: m.note,
+    position: m.position || '',
+    member_type: m.member_type || '',
     pin_plain: showPin ? m.pin_plain : null,
     is_active: !!m.is_active,
     sort_order: m.sort_order,
@@ -72,9 +74,26 @@ function apiMembers(payload) {
       }),
       total: total, page: page, per_page: perPage,
       pages: Math.max(1, Math.ceil(total / perPage)),
-      show_pin: showPin
+      show_pin: showPin,
+      // ค่าที่เคยใช้ ไว้ช่วยเติมในฟอร์ม (ลดการพิมพ์ผิดและทำให้เรียงลำดับได้ตรงกลุ่ม)
+      hints: distinctMemberHints_()
     };
   });
+}
+
+/** รวบรวมตำแหน่งและประเภทที่มีอยู่จริงในระบบ (เรียงตามตัวอักษรไทย) */
+function distinctMemberHints_() {
+  var seenP = {}, seenT = {}, positions = [], types = [];
+  var rows = dbAll('Members');
+  for (var i = 0; i < rows.length; i++) {
+    var p = String(rows[i].position || '').trim();
+    var t = String(rows[i].member_type || '').trim();
+    if (p && !seenP[p]) { seenP[p] = true; positions.push(p); }
+    if (t && !seenT[t]) { seenT[t] = true; types.push(t); }
+  }
+  positions.sort(function (a, b) { return a.localeCompare(b, 'th'); });
+  types.sort(function (a, b) { return a.localeCompare(b, 'th'); });
+  return { positions: positions, types: types };
 }
 
 function apiMember(payload) {
@@ -140,6 +159,8 @@ function apiSaveMember(payload) {
           nickname: str_(payload.nickname, 60),
           group_id: groupId,
           phone: normalizePhone_(str_(payload.phone, 40)),
+        position: str_(payload.position, 120),
+        member_type: str_(payload.member_type, 80),
           email: email,
           guardian: str_(payload.guardian, 160),
           note: str_(payload.note, 500),
@@ -167,6 +188,8 @@ function apiSaveMember(payload) {
         nickname: str_(payload.nickname, 60),
         group_id: groupId,
         phone: normalizePhone_(str_(payload.phone, 40)),
+          position: str_(payload.position, 120),
+          member_type: str_(payload.member_type, 80),
         email: email,
         guardian: str_(payload.guardian, 160),
         note: str_(payload.note, 500),
@@ -351,7 +374,9 @@ var IMPORT_COLUMNS = {
   phone: ['เบอร์โทร', 'โทรศัพท์', 'เบอร์โทรศัพท์', 'เบอร์', 'phone', 'tel', 'mobile'],
   email: ['อีเมล', 'email', 'mail'],
   guardian: ['ผู้ปกครอง', 'ชื่อผู้ปกครอง', 'guardian', 'parent'],
-  note: ['หมายเหตุ', 'note', 'remark', 'comment']
+  note: ['หมายเหตุ', 'note', 'remark', 'comment'],
+  position: ['ตำแหน่ง', 'ตําแหน่ง', 'ตำแหน่งงาน', 'position', 'jobtitle', 'title2', 'role'],
+  member_type: ['ประเภท', 'ประเภทสมาชิก', 'ประเภทบุคลากร', 'type', 'membertype', 'category']
 };
 
 function normalizeHeader_(h) {
@@ -492,6 +517,8 @@ function apiImportMembers(payload) {
               last_name: last,
               group_id: groupId && groupId > 0 ? groupId : existing.group_id,
               phone: normalizePhone_(cell(row, 'phone')) || existing.phone,
+              position: cell(row, 'position') || existing.position,
+              member_type: cell(row, 'member_type') || existing.member_type,
               email: cell(row, 'email') || existing.email,
               guardian: cell(row, 'guardian') || existing.guardian,
               note: cell(row, 'note') || existing.note
@@ -518,6 +545,7 @@ function apiImportMembers(payload) {
           member_code: newCode, prefix: prefix, first_name: first, last_name: last,
           group_id: groupId && groupId > 0 ? groupId : null,
           phone: normalizePhone_(cell(row, 'phone')), email: cell(row, 'email'),
+          position: cell(row, 'position'), member_type: cell(row, 'member_type'),
           guardian: cell(row, 'guardian'), note: cell(row, 'note'),
           pin_hash: h.hash, pin_salt: h.salt, pin_plain: pin,
           is_active: true, sort_order: 0

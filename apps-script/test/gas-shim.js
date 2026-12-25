@@ -95,6 +95,7 @@ class Sheet {
     this.name = name; this._data = []; this._parent = parent;
     this._frozen = 0; this._hidden = false;
     this._formats = {};   // เลขคอลัมน์ (เริ่มที่ 1) -> รูปแบบตัวเลข เช่น '@'
+    this._maxCols = 26;   // ชีตใหม่ของ Google มี 26 คอลัมน์
   }
   getName() { return this.name; }
   setName(n) { this.name = n; return this; }
@@ -111,7 +112,13 @@ class Sheet {
     return max;
   }
   getMaxRows() { return Math.max(1000, this._data.length); }
-  getMaxColumns() { return Math.max(26, this.getLastColumn()); }
+  getMaxColumns() { return Math.max(this._maxCols || 26, this.getLastColumn()); }
+  insertColumnsAfter(after, howMany) {
+    if (!(after >= 1)) throw new Error('Exception: ตำแหน่งคอลัมน์ต้องมีค่าอย่างน้อย 1');
+    if (!(howMany >= 1)) throw new Error('Exception: จำนวนคอลัมน์ที่จะเพิ่มต้องมีค่าอย่างน้อย 1');
+    this._maxCols = this.getMaxColumns() + howMany;
+    return this;
+  }
   getRange(a, b, c, d) {
     if (typeof a === 'string') throw new Error('A1 notation not supported in shim');
     // ข้อผิดพลาดเดียวกับ Apps Script ของจริง

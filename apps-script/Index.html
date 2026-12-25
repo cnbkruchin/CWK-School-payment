@@ -81,6 +81,8 @@ function applyConfig() {
       onclick: function (e) { e.preventDefault(); go(item[0]); }
     }));
   });
+  nav.appendChild(connBadge());
+
   $('#brandLink').addEventListener('click', function (e) { e.preventDefault(); go('home'); });
   $('#themeBtn').addEventListener('click', toggleTheme);
 }
@@ -296,6 +298,13 @@ function drawCollection() {
         })))
     ]) : null,
     el('div', { class: 'field' }, [
+      el('label', { for: 'sortSel', text: 'เรียงตาม' }),
+      el('select', { id: 'sortSel', onchange: function (e) { changeSort(e.target.value); } },
+        (d.sort_options || []).map(function (o) {
+          return el('option', { value: o.key, text: o.label, selected: o.key === d.sort });
+        }))
+    ]),
+    el('div', { class: 'field' }, [
       el('label', { for: 'statusSel', text: 'สถานะ' }),
       el('select', { id: 'statusSel', onchange: function (e) { STATE.filters.status = e.target.value; renderRows(); } }, [
         el('option', { value: '', text: 'ทุกสถานะ' }),
@@ -323,6 +332,22 @@ function drawCollection() {
   ]));
   main.appendChild(card);
   renderRows();
+}
+
+/** เปลี่ยนการเรียงลำดับ — ให้เซิร์ฟเวอร์เรียงมาใหม่เพื่อให้ตรงกับเอกสารที่พิมพ์ */
+function changeSort(key) {
+  var id = STATE.collection.collection.id;
+  var sel = $('#sortSel');
+  if (sel) sel.disabled = true;
+  call('apiPublicCollection', { id: id, sort: key }, { auth: false })
+    .then(function (d) {
+      STATE.collection = d;
+      drawCollection();
+    })
+    .catch(function (e) {
+      toast(e.message, 'error');
+      if (sel) sel.disabled = false;
+    });
 }
 
 function filteredRows() {
@@ -1051,6 +1076,7 @@ if (BOOT.initial && BOOT.initial.view === 'collection' && BOOT.initial.id) {
   VIEW = 'home';
   STATE.params = {};
 }
+initConn();
 applyConfig();
 render();
 </script>

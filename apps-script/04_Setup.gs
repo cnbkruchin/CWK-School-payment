@@ -142,6 +142,11 @@ function ensureSheet_(ss, table) {
   // เขียนหัวตารางเสมอ เพื่อซ่อมแซมกรณีมีคนแก้ไขด้วยมือ
   var headers = [];
   for (var i = 0; i < def.columns.length; i++) headers.push(def.columns[i].header);
+
+  // ขยายชีตก่อน ถ้าคอลัมน์ไม่พอ (เกิดเมื่อระบบรุ่นใหม่เพิ่มคอลัมน์ต่อท้าย)
+  var haveCols = sh.getMaxColumns();
+  if (haveCols < headers.length) sh.insertColumnsAfter(haveCols, headers.length - haveCols);
+
   sh.getRange(1, 1, 1, headers.length).setValues([headers]);
 
   var head = sh.getRange(1, 1, 1, headers.length);

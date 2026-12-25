@@ -90,7 +90,9 @@ function apiPublicCollection(payload) {
       return (a.sort_order || 0) - (b.sort_order || 0);
     });
 
-    var board = boardOf_(cid);
+    // เรียงลำดับตามที่ผู้ใช้เลือก (ค่าตั้งต้นมาจากการตั้งค่าของโรงเรียน)
+    var sortKey = str_(payload.sort, 20) || setting('default_sort', 'group');
+    var board = boardOf_(cid).slice().sort(sorterFor_(sortKey));
     var showList = settingBool('allow_public_member_list');
 
     // รายชื่อกลุ่มที่มีอยู่จริงในรายการนี้ (สำหรับตัวกรอง)
@@ -122,6 +124,8 @@ function apiPublicCollection(payload) {
         };
       }),
       groups: groups,
+      sort: sortKey,
+      sort_options: SORT_OPTIONS,
       summary: summarize_(board),
       list_hidden: !showList,
       members: showList ? board.map(function (r) {
@@ -131,6 +135,8 @@ function apiPublicCollection(payload) {
           member_code: r.member_code,
           name: publicName_(r),
           group_name: r.group_name,
+          position: r.position,
+          member_type: r.member_type,
           amount_due: r.net_due,
           paid_amount: r.paid_amount,
           outstanding: r.outstanding,

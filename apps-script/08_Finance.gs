@@ -96,6 +96,8 @@ function decorate_(assignment, member, group, summary) {
     full_name: member ? String((member.prefix || '') + member.first_name + ' ' + member.last_name).trim() : '(ไม่พบสมาชิก)',
     group_id: member ? member.group_id : null,
     group_name: group ? group.name : null,
+    position: member ? (member.position || '') : '',
+    member_type: member ? (member.member_type || '') : '',
     member_active: member ? !!member.is_active : false,
     amount_due: Number(assignment.amount_due) || 0,
     discount: Number(assignment.discount) || 0,
@@ -137,14 +139,61 @@ function boardOf_(collectionId) {
       out.push(decorate_(a, m, g, sums[a.id]));
     }
 
-    out.sort(function (x, y) {
-      var gx = x.group_name || '￿';
-      var gy = y.group_name || '￿';
-      if (gx !== gy) return gx < gy ? -1 : 1;
-      return String(x.member_code) < String(y.member_code) ? -1 : 1;
-    });
+    out.sort(sorterFor_('group'));
     return out;
   });
+}
+
+/** วิธีเรียงลำดับรายชื่อที่เลือกได้ */
+var SORT_OPTIONS = [
+  { key: 'group',    label: 'กลุ่ม/ชั้นเรียน แล้วตามรหัส' },
+  { key: 'code',     label: 'รหัสสมาชิก' },
+  { key: 'name',     label: 'ชื่อ-สกุล' },
+  { key: 'position', label: 'ตำแหน่ง' },
+  { key: 'type',     label: 'ประเภท' },
+  { key: 'status',   label: 'สถานะการชำระ' },
+  { key: 'amount',   label: 'ยอดค้างชำระ (มากไปน้อย)' }
+];
+
+/** ลำดับความสำคัญของสถานะ เวลาจัดเรียงตามสถานะ */
+var STATUS_RANK = { unpaid: 0, rejected: 1, partial: 2, pending: 3, paid: 4, waived: 5 };
+
+/**
+ * สร้างฟังก์ชันเปรียบเทียบสำหรับเรียงรายชื่อ
+ * ค่าที่ว่างจะถูกจัดไว้ท้ายสุดเสมอ และถ้าเท่ากันจะเรียงต่อด้วยรหัสสมาชิก
+ */
+function sorterFor_(key) {
+  var LAST = '\uffff';                       // ทำให้ค่าว่างไปอยู่ท้ายสุด
+  function text(v) { return v ? String(v) : LAST; }
+
+  return function (x, y) {
+    var a, b;
+    if (key === 'code') {
+      a = text(x.member_code); b = text(y.member_code);
+    } else if (key === 'name') {
+      a = text(x.first_name) + ' ' + text(x.last_name);
+      b = text(y.first_name) + ' ' + text(y.last_name);
+    } else if (key === 'position') {
+      a = text(x.position); b = text(y.position);
+    } else if (key === 'type') {
+      a = text(x.member_type); b = text(y.member_type);
+    } else if (key === 'status') {
+      var rx = STATUS_RANK[x.status] === undefined ? 9 : STATUS_RANK[x.status];
+      var ry = STATUS_RANK[y.status] === undefined ? 9 : STATUS_RANK[y.status];
+      if (rx !== ry) return rx - ry;
+      a = text(x.member_code); b = text(y.member_code);
+    } else if (key === 'amount') {
+      var dx = Number(x.outstanding) || 0;
+      var dy = Number(y.outstanding) || 0;
+      if (dx !== dy) return dy - dx;          // ค้างมากขึ้นก่อน
+      a = text(x.member_code); b = text(y.member_code);
+    } else {
+      a = text(x.group_name); b = text(y.group_name);
+    }
+
+    if (a !== b) return a.localeCompare(b, 'th');
+    return String(x.member_code).localeCompare(String(y.member_code), 'th');
+  };
 }
 
 /** กรองรายชื่อตามเงื่อนไขค้นหา */

@@ -8,7 +8,7 @@ var EDITABLE_SETTINGS = [
   'school_name', 'school_short', 'school_address', 'school_phone', 'system_title',
   'contact_note', 'require_member_pin', 'show_pin_to_admin', 'allow_public_member_list',
   'mask_member_name', 'detect_duplicate_slip', 'max_upload_mb', 'receipt_prefix',
-  'auto_approve', 'theme_color'
+  'auto_approve', 'theme_color', 'default_sort'
 ];
 
 function apiSettings(payload) {
